@@ -152,6 +152,157 @@ class EDTFFormatterTest extends KernelTestBase {
   }
 
   /**
+   * Test formatting with year_format and BCE settings.
+   *
+   * @dataProvider edtfBceDateFormatProvider
+   */
+  public function testBceDateFormatting(array $settings, string $input, string $expected) : void {
+    $formatter = $this->container->get('plugin.manager.field.formatter')
+      ->createInstance('edtf_default', [
+        'field_definition' => $this->field,
+        'settings' => $settings,
+        'label' => '',
+        'view_mode' => 'default',
+        'third_party_settings' => [],
+      ]);
+
+    $reflectionMethod = new \ReflectionMethod($formatter, 'formatDate');
+    $reflectionMethod->setAccessible(TRUE);
+    $result = (string) $reflectionMethod->invoke($formatter, $input);
+
+    $this->assertEquals($expected, $result,
+      "Failed formatting for input: $input. Expected: $expected, Got: $result");
+  }
+
+  /**
+   * Data provider for year format and BCE date formatting tests.
+   *
+   * @return array
+   *   Array of test inputs.
+   */
+  public static function edtfBceDateFormatProvider(): array {
+    $bce = ['bce_format' => 'bce'];
+    $astro = $bce + ['bce_astronomical' => TRUE];
+    return [
+      'Default keeps negative year' => [
+        'settings' => [],
+        'input' => '-1900',
+        'expected' => '-1900',
+      ],
+      'Negative option keeps negative year' => [
+        'settings' => ['bce_format' => 'negative'],
+        'input' => '-1900',
+        'expected' => '-1900',
+      ],
+      'BCE year' => [
+        'settings' => $bce,
+        'input' => '-1900',
+        'expected' => '1900 BCE',
+      ],
+      'BCE year with leading zeros' => [
+        'settings' => $bce,
+        'input' => '-0050',
+        'expected' => '50 BCE',
+      ],
+      'BCE full date' => [
+        'settings' => $bce,
+        'input' => '-1900-04-12',
+        'expected' => '1900-04-12 BCE',
+      ],
+      'BCE middle endian spelled out' => [
+        'settings' => $bce + [
+          'date_order' => 'middle_endian',
+          'date_separator' => 'space',
+          'month_format' => 'mmmm',
+          'day_format' => 'd',
+        ],
+        'input' => '-1900-04-02',
+        'expected' => 'April 2 1900 BCE',
+      ],
+      'BCE uncertain year' => [
+        'settings' => $bce,
+        'input' => '-1900?',
+        'expected' => '1900 BCE (year uncertain)',
+      ],
+      'BCE unspecified decade' => [
+        'settings' => $bce,
+        'input' => '-19XX',
+        'expected' => 'Unknown year in the century of the 1900s BCE',
+      ],
+      'BCE three-digit year' => [
+        'settings' => $bce,
+        'input' => '-0500',
+        'expected' => '500 BCE',
+      ],
+      'Astronomical BCE year' => [
+        'settings' => $astro,
+        'input' => '-1900',
+        'expected' => '1901 BCE',
+      ],
+      'Astronomical BCE year with leading zeros' => [
+        'settings' => $astro,
+        'input' => '-0050',
+        'expected' => '51 BCE',
+      ],
+      'Astronomical year zero' => [
+        'settings' => $astro,
+        'input' => '0000',
+        'expected' => '1 BCE',
+      ],
+      'Astronomical year -1' => [
+        'settings' => $astro,
+        'input' => '-0001',
+        'expected' => '2 BCE',
+      ],
+      'Astronomical BCE full date' => [
+        'settings' => $astro,
+        'input' => '-1900-04-12',
+        'expected' => '1901-04-12 BCE',
+      ],
+      'Astronomical BCE unspecified decade left as entered' => [
+        'settings' => $astro,
+        'input' => '-19XX',
+        'expected' => 'Unknown year in the century of the 1900s BCE',
+      ],
+      'Astronomical setting ignored with negative format' => [
+        'settings' => ['bce_format' => 'negative', 'bce_astronomical' => TRUE],
+        'input' => '-1900',
+        'expected' => '-1900',
+      ],
+      'Astronomical CE year unaffected' => [
+        'settings' => $astro,
+        'input' => '1985',
+        'expected' => '1985',
+      ],
+      'Two-digit year' => [
+        'settings' => ['year_format' => 'yy'],
+        'input' => '1985-04-12',
+        'expected' => '85-04-12',
+      ],
+      'Four-digit year' => [
+        'settings' => ['year_format' => 'y'],
+        'input' => '1985-04-12',
+        'expected' => '1985-04-12',
+      ],
+      'Two-digit BCE year' => [
+        'settings' => $bce + ['year_format' => 'yy'],
+        'input' => '-1985',
+        'expected' => '85 BCE',
+      ],
+      'Hidden year drops BCE suffix' => [
+        'settings' => $bce + ['year_format' => 'ny'],
+        'input' => '-1985-04-12',
+        'expected' => '04-12',
+      ],
+      'CE year unaffected by BCE option' => [
+        'settings' => $bce,
+        'input' => '1985-04-12',
+        'expected' => '1985-04-12',
+      ],
+    ];
+  }
+
+  /**
    * Data provider for EDTF date formatting tests.
    *
    * @return array
