@@ -93,6 +93,12 @@ field.formatter.settings.text_edtf_human:
     year_format:
       type: string
       label: 'Year Format'
+    bce_format:
+      type: string
+      label: 'BCE Date Format'
+    bce_astronomical:
+      type: boolean
+      label: 'Convert BCE dates from astronomical year numbering'
     season_hemisphere:
       type: string
       label: 'Hemisphere Seasons'
