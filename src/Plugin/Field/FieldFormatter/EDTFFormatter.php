@@ -518,10 +518,6 @@ class EDTFFormatter extends FormatterBase {
       ]);
     }
 
-    // Add the BCE suffix after the whole date, e.g. 1900-04-12 BCE.
-    if ($show_bce_suffix) {
-      $formatted_date = $this->t('@date BCE', ['@date' => $formatted_date]);
-    }
 
     // Capitalize first letter for unknown dates.
     if ($unspecified_count > 0) {
