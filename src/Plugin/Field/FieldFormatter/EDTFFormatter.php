@@ -45,6 +45,8 @@ class EDTFFormatter extends FormatterBase {
       'year_format' => 'y',
       'month_format' => 'mm',
       'day_format' => 'dd',
+      'bce_format' => 'negative',
+      'bce_astronomical' => TRUE,
     ] + parent::defaultSettings();
   }
 
@@ -110,6 +112,27 @@ class EDTFFormatter extends FormatterBase {
         'y' => $this->t('four-digit representation of the year, e.g. 2020'),
       ],
     ];
+    $form['bce_format'] = [
+      '#title' => $this->t('BCE Date Format'),
+      '#type' => 'select',
+      '#description' => $this->t('Select how years before the Common Era (negative EDTF years) are displayed.'),
+      '#default_value' => $this->getSetting('bce_format'),
+      '#options' => [
+        'negative' => $this->t('Negative year, e.g. -1900'),
+        'bce' => $this->t('Year followed by BCE, e.g. 1900 BCE'),
+      ],
+    ];
+    $form['bce_astronomical'] = [
+      '#title' => $this->t('Convert from astronomical year numbering'),
+      '#type' => 'checkbox',
+      '#description' => $this->t('EDTF follows ISO 8601, where year 0000 is 1 BCE and -1900 is 1901 BCE. Check this to add one year when displaying BCE dates (-1900 shows as 1901 BCE, 0000 as 1 BCE). Leave unchecked to show the number as entered (-1900 shows as 1900 BCE).'),
+      '#default_value' => $this->getSetting('bce_astronomical'),
+      '#states' => [
+        'visible' => [
+          ':input[name$="[settings][bce_format]"]' => ['value' => 'bce'],
+        ],
+      ],
+    ];
     return $form;
   }
 
@@ -120,6 +143,9 @@ class EDTFFormatter extends FormatterBase {
     $summary = [];
     $example_date = $this->formatDate('1996-04-22');
     $summary[] = $this->t('Date Format Example: @date', ['@date' => $example_date]);
+    if ($this->getSetting('bce_format') === 'bce') {
+      $summary[] = $this->t('BCE Date Example (-1900): @date', ['@date' => $this->formatDate('-1900')]);
+    }
     return $summary;
   }
 
@@ -227,6 +253,9 @@ class EDTFFormatter extends FormatterBase {
     // Flag to keep track of the seasons.
     $is_seasonal = FALSE;
 
+    // Flag to keep track of BCE (negative) years displayed with a suffix.
+    $show_bce_suffix = FALSE;
+
     preg_match(EDTFUtils::DATE_PARSE_REGEX, $date_time[0], $parsed_date);
 
     // Expand the year if the Year Exponent exists.
@@ -311,14 +340,39 @@ class EDTFFormatter extends FormatterBase {
     }
 
     if (array_key_exists(EDTFUtils::YEAR_BASE, $parsed_date)) {
+      // Display negative years as "1900 BCE" instead of "-1900" if requested.
+      if (($settings['bce_format'] ?? 'negative') === 'bce') {
+        $year_base = $parsed_date[EDTFUtils::YEAR_BASE];
+        $astronomical = !empty($settings['bce_astronomical']);
+        $is_negative = strpos($year_base, '-') === 0;
+        // In astronomical numbering year 0000 is 1 BCE.
+        $is_year_zero = $astronomical && preg_match('/^0+$/', $year_base);
+
+        if ($is_negative || $is_year_zero) {
+          $year_base = ltrim($year_base, '-');
+          // Shift by one year (-1900 => 1901 BCE). Years with unspecified
+          // digits (e.g. -19XX) are left as entered.
+          if ($astronomical && strpos($year_base, 'X') === FALSE) {
+            $year_base = str_pad(strval(intval($year_base) + 1), strlen($year_base), '0', STR_PAD_LEFT);
+          }
+          $parsed_date[EDTFUtils::YEAR_BASE] = $year_base;
+          $show_bce_suffix = $settings['year_format'] != 'ny';
+        }
+      }
+
       if ($settings['year_format'] == 'ny') {
         $year = '';
       }
-      elseif ($settings['year_format'] = 'yy') {
-        $year = ltrim($parsed_date[EDTFUtils::YEAR_BASE], '0');
-      }
       else {
-        $year = substr(ltrim($parsed_date[EDTFUtils::YEAR_BASE], '0'), 0, 2);
+        // Trim leading zeros after the sign, so -0050 becomes -50.
+        $year_digits = $parsed_date[EDTFUtils::YEAR_BASE];
+        $sign = strpos($year_digits, '-') === 0 ? '-' : '';
+        $year = ltrim(ltrim($year_digits, '-'), '0');
+        // A two-digit year only makes sense when every digit is known.
+        if ($settings['year_format'] == 'yy' && strpos($year, 'X') === FALSE) {
+          $year = substr($year, -2);
+        }
+        $year = $sign . $year;
       }
     }
 
@@ -480,6 +534,11 @@ class EDTFFormatter extends FormatterBase {
     // @todo Add time formatting options.
     if (array_key_exists(1, $date_time) && !empty($date_time[1])) {
       $formatted_date .= ' ' . $date_time[1];
+    }
+
+    // Add the BCE suffix after the whole date and time, e.g. 1900-04-12 BCE.
+    if ($show_bce_suffix) {
+      $formatted_date = $this->t('@date BCE', ['@date' => $formatted_date]);
     }
 
     // Qualified.
