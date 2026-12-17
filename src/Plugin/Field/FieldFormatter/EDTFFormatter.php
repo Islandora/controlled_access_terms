@@ -46,7 +46,7 @@ class EDTFFormatter extends FormatterBase {
       'month_format' => 'mm',
       'day_format' => 'dd',
       'bce_format' => 'negative',
-      'bce_astronomical' => FALSE,
+      'bce_astronomical' => TRUE,
     ] + parent::defaultSettings();
   }
 
@@ -143,7 +143,9 @@ class EDTFFormatter extends FormatterBase {
     $summary = [];
     $example_date = $this->formatDate('1996-04-22');
     $summary[] = $this->t('Date Format Example: @date', ['@date' => $example_date]);
-    $summary[] = $this->t('BCE Date Example (-1900): @date', ['@date' => $this->formatDate('-1900')]);
+    if ($this->getSetting('bce_format') === 'bce') {
+      $summary[] = $this->t('BCE Date Example (-1900): @date', ['@date' => $this->formatDate('-1900')]);
+    }
     return $summary;
   }
 
@@ -361,11 +363,16 @@ class EDTFFormatter extends FormatterBase {
       if ($settings['year_format'] == 'ny') {
         $year = '';
       }
-      elseif ($settings['year_format'] == 'yy') {
-        $year = substr(ltrim($parsed_date[EDTFUtils::YEAR_BASE], '0'), -2);
-      }
       else {
-        $year = ltrim($parsed_date[EDTFUtils::YEAR_BASE], '0');
+        // Trim leading zeros after the sign, so -0050 becomes -50.
+        $year_digits = $parsed_date[EDTFUtils::YEAR_BASE];
+        $sign = strpos($year_digits, '-') === 0 ? '-' : '';
+        $year = ltrim(ltrim($year_digits, '-'), '0');
+        // A two-digit year only makes sense when every digit is known.
+        if ($settings['year_format'] == 'yy' && strpos($year, 'X') === FALSE) {
+          $year = substr($year, -2);
+        }
+        $year = $sign . $year;
       }
     }
 
@@ -528,6 +535,11 @@ class EDTFFormatter extends FormatterBase {
     // @todo Add time formatting options.
     if (array_key_exists(1, $date_time) && !empty($date_time[1])) {
       $formatted_date .= ' ' . $date_time[1];
+    }
+
+    // Add the BCE suffix after the whole date and time, e.g. 1900-04-12 BCE.
+    if ($show_bce_suffix) {
+      $formatted_date = $this->t('@date BCE', ['@date' => $formatted_date]);
     }
 
     // Qualified.

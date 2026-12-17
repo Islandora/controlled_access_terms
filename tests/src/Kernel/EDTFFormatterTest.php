@@ -181,8 +181,8 @@ class EDTFFormatterTest extends KernelTestBase {
    *   Array of test inputs.
    */
   public static function edtfBceDateFormatProvider(): array {
-    $bce = ['bce_format' => 'bce'];
-    $astro = $bce + ['bce_astronomical' => TRUE];
+    $bce = ['bce_format' => 'bce', 'bce_astronomical' => FALSE];
+    $astro = ['bce_astronomical' => TRUE] + $bce;
     return [
       'Default keeps negative year' => [
         'settings' => [],
