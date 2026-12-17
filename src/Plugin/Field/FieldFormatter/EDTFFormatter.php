@@ -525,7 +525,6 @@ class EDTFFormatter extends FormatterBase {
       ]);
     }
 
-
     // Capitalize first letter for unknown dates.
     if ($unspecified_count > 0) {
       $formatted_date = ucfirst($formatted_date);

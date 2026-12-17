@@ -294,6 +294,26 @@ class EDTFFormatterTest extends KernelTestBase {
         'input' => '-1985-04-12',
         'expected' => '04-12',
       ],
+      'BCE with default conversion' => [
+        'settings' => ['bce_format' => 'bce'],
+        'input' => '-1900',
+        'expected' => '1901 BCE',
+      ],
+      'Two-digit negative year' => [
+        'settings' => ['year_format' => 'yy'],
+        'input' => '-1985',
+        'expected' => '-85',
+      ],
+      'Two-digit year with unspecified digits shows full year' => [
+        'settings' => ['year_format' => 'yy'],
+        'input' => '19XX',
+        'expected' => 'Unknown year in the century of the 1900s',
+      ],
+      'Default negative year trims leading zeros' => [
+        'settings' => [],
+        'input' => '-0050',
+        'expected' => '-50',
+      ],
       'CE year unaffected by BCE option' => [
         'settings' => $bce,
         'input' => '1985-04-12',
